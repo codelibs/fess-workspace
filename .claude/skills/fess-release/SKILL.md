@@ -112,7 +112,7 @@ We're pleased to announce the release of **Fess VERSION**.
 - Description of improvement
 
 ## Experimental
-These features may change incompatibly or be removed in a future release. If you notice any issue, please let us know on the forum.
+These features may change incompatibly or be removed in a future release. If you notice any issue, please let us know on the [forum](https://discuss.codelibs.org/c/FessEN/).
 - Description of the change to an experimental feature
 
 ## Bug Fixes
