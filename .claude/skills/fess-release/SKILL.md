@@ -111,6 +111,10 @@ We're pleased to announce the release of **Fess VERSION**.
 ### Another Theme
 - Description of improvement
 
+## Experimental
+These features may change incompatibly or be removed in a future release. If you notice any issue, please let us know on the forum.
+- Description of the change to an experimental feature
+
 ## Bug Fixes
 - Description of what was fixed
 
@@ -125,6 +129,8 @@ Thank you for using Fess!
 ```
 
 **Notes on sections:**
+- Put changes to experimental features under "Experimental": passkey (WebAuthn) login, the OpenSearch session store, the similar documents API, user tags, engine-side rank fusion, semantic search, and any feature listed later in `config/experimental-features.rst` of fess-docs. Do not use a GitHub label for this, and do not edit published release notes
+- Omit "Experimental" if no change touches an experimental feature
 - Omit "Highlights" if there are no `enhancement` labeled issues
 - Omit "Bug Fixes" if there are no `bug` labeled issues
 - Always include "Improvements" if there are `improvement` labeled issues
