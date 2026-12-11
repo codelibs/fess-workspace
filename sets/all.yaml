@@ -159,6 +159,9 @@ repositories:
   - name: fess-llm-bedrock
     build_order: 10
 
+  - name: fess-llm-claude
+    build_order: 10
+
   - name: fess-webapp-multimodal
     build_order: 10
 
