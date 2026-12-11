@@ -40,7 +40,7 @@ Cloning defaults to HTTPS. Export `FESS_WORKSPACE_GIT_SSH=true` to use SSH remot
 ```
 fess-workspace/
 ├── sets/                     # Repository set definitions
-│   ├── all.yaml             # Complete ecosystem (63 repositories)
+│   ├── all.yaml             # Complete ecosystem (64 repositories)
 │   ├── core.yaml            # Core components only
 │   ├── plugins.yaml         # core.yaml + data store / theme plugins
 │   └── custom.yaml.example  # Template for custom sets
@@ -119,6 +119,7 @@ fess-workspace/
 | **fess-llm-openai** | main | OpenAI chat / embedding integration |
 | **fess-llm-gemini** | main | Google Gemini chat / embedding integration |
 | **fess-llm-bedrock** | main | Amazon Bedrock chat / embedding integration |
+| **fess-llm-claude** | main | Anthropic Claude chat integration |
 
 #### Storage Plugins (`build_order` 10)
 
