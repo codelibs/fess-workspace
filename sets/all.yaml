@@ -192,6 +192,9 @@ repositories:
   - name: docker-multimodalsearch
     build_order: 30
 
+  - name: helm-charts
+    build_order: 30
+
   - name: fessctl
     build_order: 40
 

@@ -36,7 +36,7 @@
 Build order (`build_order` in `sets/*.yaml`): libs (corelib, curl4j, jcifs,
 jhighlight, nekohtml, saml4j, spnego, fess-parent) -> fesen-httpclient -> fess-crawler ->
 fess-crawler-playwright -> fess-suggest -> fess -> plugins/themes -> fess-kopf ->
-docker-* -> fessctl -> fess-test-ui, fess-docs
+docker-*/helm-charts -> fessctl -> fess-test-ui, fess-docs
 
 ## Cross-repo Build Tips
 
@@ -91,7 +91,7 @@ docker-* -> fessctl -> fess-test-ui, fess-docs
 Repo naming: `fess` (app), `fess-crawler*` (crawlers), `fess-suggest`, `fess-parent` (dependency
 BOM), `fess-ds-*` (data stores), `fess-llm-*`, `fess-webapp-*` (plugins), `fess-sso-*` (SSO
 authenticators), `fess-storage-*` (object storage clients), `fess-theme*` / `fess-themes` (themes),
-`docker-*` (container images); the rest are CodeLibs libraries. A plugin repo's prefix is also its `PluginHelper.ArtifactType`, so
+`docker-*` (container images), `helm-charts` (Helm charts); the rest are CodeLibs libraries. A plugin repo's prefix is also its `PluginHelper.ArtifactType`, so
 a new plugin family means a new entry there (`STORAGE` and `SSO` were added in 15.9).
 
 See `sets/*.yaml` for full repository listings (`all.yaml`, `core.yaml`, `plugins.yaml`).
