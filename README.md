@@ -40,7 +40,7 @@ Cloning defaults to HTTPS. Export `FESS_WORKSPACE_GIT_SSH=true` to use SSH remot
 ```
 fess-workspace/
 ├── sets/                     # Repository set definitions
-│   ├── all.yaml             # Complete ecosystem (64 repositories)
+│   ├── all.yaml             # Complete ecosystem (65 repositories)
 │   ├── core.yaml            # Core components only
 │   ├── plugins.yaml         # core.yaml + data store / theme plugins
 │   └── custom.yaml.example  # Template for custom sets
@@ -178,13 +178,14 @@ client through `crawlerClientCreator`; that client class itself stays in `fess-c
 | **docker-codesearch** | main | 30 | Docker environment for Code Search on Fess |
 | **docker-docsearch** | main | 30 | Docker environment for Document Search on Fess |
 | **docker-multimodalsearch** | main | 30 | Docker environment for multimodal search on Fess |
+| **helm-charts** | main | 30 | Helm charts for CodeLibs projects, including Fess |
 | **fessctl** | main | 40 | Python CLI for the Fess Admin API |
 | **fess-test-ui** | main | 99 | Playwright/Python UI test suite (`skip_build`) |
 | **fess-docs** | main | 99 | Documentation sources (`skip_build`) |
 
 `build.sh` only runs Maven. Repositories without a `pom.xml` — `fess-kopf`, `docker-fess`,
-the `docker-*search` environments, `fessctl`, plus the three `skip_build` entries — are reported as
-skipped and must be built with their own toolchain (npm, uv/pip, docker).
+the `docker-*search` environments, `helm-charts`, `fessctl`, plus the three `skip_build` entries — are reported as
+skipped and must be built with their own toolchain (npm, uv/pip, docker, helm).
 
 ### `core.yaml`
 
@@ -287,7 +288,7 @@ Every script also accepts `--help` / `-h`.
 
 Build order: libraries (`corelib`, `curl4j`, `jcifs`, `jhighlight`, `nekohtml`,
 `saml4j`, `spnego`, `fess-parent`) → `fesen-httpclient` → `fess-crawler` → `fess-crawler-playwright` →
-`fess-suggest` → `fess` → plugins and themes → `fess-kopf` → `docker-fess` → `fessctl` →
+`fess-suggest` → `fess` → plugins and themes → `fess-kopf` → `docker-fess` / `helm-charts` → `fessctl` →
 `fess-test-ui` / `fess-docs`.
 
 - **Building a Fess binary requires `mvn antrun:run` before `mvn package`.** The antrun plugin has no
