@@ -98,7 +98,7 @@ def human(size):
 
 # ---------- save ----------
 
-def saveable_files():
+def saveable_files(too_large):
     for dirpath, dirs, files in os.walk(ROOT):
         rel = Path(dirpath).relative_to(ROOT)
         dirs[:] = [d for d in dirs
@@ -115,10 +115,10 @@ def saveable_files():
             if path.is_symlink() or matches(name, SECRET_FILES):
                 continue
             ext = path.suffix.lower()
-            large = ext in (".tsv", ".html") or (in_results and ext == ".md")
+            large = ext in CODE | {".tsv", ".html", ".md"}
             limit = RESULT_LIMIT if large else TEXT_LIMIT
             if in_dist:
-                wanted = matches(name, ("SUBJECT*", "*.sha256", "*.patch", "*.diff"))
+                wanted = ext in CODE or matches(name, ("SUBJECT*", "*.sha256"))
             elif in_results:
                 wanted = ext in CODE | {".tsv", ".md", ".yaml", ".yml"}
             elif in_scratch:
@@ -127,8 +127,12 @@ def saveable_files():
                 wanted = ext in CODE
             else:
                 wanted = ext in TEXT or name.startswith(("Dockerfile", "Makefile"))
-            if wanted and path.stat().st_size <= limit:
+            if not wanted:
+                continue
+            if path.stat().st_size <= limit:
                 yield (rel / name).as_posix()
+            else:
+                too_large.append((ext not in CODE | {".md"}, (rel / name).as_posix()))
 
 
 def git(*args, **kwargs):
@@ -177,7 +181,12 @@ def scan_staged():
 
 def save(message):
     ensure_repo()
-    files = sorted(saveable_files())
+    too_large = []
+    files = sorted(saveable_files(too_large))
+    if too_large:
+        print(f"not saved, over the size limit: {len(too_large)} files (scripts and notes first)")
+        for _, name in sorted(too_large)[:15]:
+            print(f"  {name}")
     # No "add -u": a file that later disappears from disk stays in the repository.
     git("add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul", input="\0".join(files).encode())
     if git("diff", "--cached", "--quiet", check=False).returncode == 0:
@@ -250,13 +259,12 @@ def candidates(only):
                     yield here / name
 
 
-def classify(days, only, kept):
+def classify(limit, only, kept):
     protected = set()
     for path, target in kept:
         for p in (path, target):
             protected.update((p, *p.parents))
     opened, mounted = paths_in_use()
-    limit = time.time() - days * 86400
     for path in candidates(only):
         size, newest, has_git = tree_stat(path)
         if path in protected:
@@ -290,6 +298,8 @@ def keep_problems(unmatched):
 
 
 def clean(days, only, apply):
+    # Taken before anything else, so that what is written while this runs counts as recent.
+    limit = time.time() - days * 86400
     kept, unmatched = kept_files()
     problems = keep_problems(unmatched)
     for problem in problems:
@@ -298,7 +308,7 @@ def clean(days, only, apply):
         sys.exit("nothing was deleted: fix KEEP.txt first")
     if apply:
         save("before clean")
-    rows = list(classify(days, only, kept))
+    rows = list(classify(limit, only, kept))
     summarize(rows)
     doomed = sorted((r for r in rows if r[0] == "delete"), key=lambda r: -r[1])
     print(f"{len(doomed)} paths to delete; largest:")
@@ -310,7 +320,8 @@ def clean(days, only, apply):
     opened, mounted = paths_in_use()
     count = total = 0
     for _, size, path in doomed:
-        if busy(path, opened, mounted):
+        if busy(path, opened, mounted) or tree_stat(path)[1] > limit:
+            print(f"skipped, changed or came into use: {path.relative_to(ROOT)}")
             continue
         if path.is_dir():
             shutil.rmtree(path)
@@ -321,8 +332,6 @@ def clean(days, only, apply):
 
 
 def report(days):
-    if not ROOT.is_dir():
-        sys.exit(f"no harness directory: {ROOT}")
     free = shutil.disk_usage(ROOT).free
     print(f"free disk: {human(free)}")
     sizes = {p.name: tree_stat(p)[0] for p in ROOT.iterdir() if p.is_dir()}
@@ -332,7 +341,7 @@ def report(days):
     kept, unmatched = kept_files()
     for problem in keep_problems(unmatched):
         print(f"WARN: {problem}")
-    summarize(classify(days, None, kept))
+    summarize(classify(time.time() - days * 86400, None, kept))
     work = WS / "work"
     if work.is_dir():
         entries = sorted(((*tree_stat(p), p) for p in work.iterdir() if p.is_dir()), key=lambda e: -e[0])
@@ -354,6 +363,8 @@ def main():
     cleaner.add_argument("--apply", action="store_true", help="actually delete")
     args = parser.parse_args()
     os.umask(0o077)
+    if not ROOT.is_dir():
+        sys.exit(f"no harness directory: {ROOT}")
     if args.command == "report":
         report(args.days)
     elif args.command == "save":

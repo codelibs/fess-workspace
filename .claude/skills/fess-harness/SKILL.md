@@ -30,12 +30,14 @@ keys, keytabs, cookie jars) are never saved: setup scripts must be able to recre
 `KEEP.txt` has one `fnmatch` pattern per line, relative to `docs/harnesses`; `*` also matches `/`.
 A line can name a file, a directory or a link (which also protects its target). `clean --apply`
 refuses to run while `KEEP.txt` is missing or has a line that matches nothing. Anything a later round
-needs must be listed there or live outside the regenerable directories; `work-*` and `results*/` are
-never cleaned.
+needs must be listed there or live outside the regenerable directories. `work-*` is never cleaned, nor
+is a `results*/` that is not inside a regenerable directory.
 
-`save` takes text files only, up to 300KB (`.tsv`, `.html` and result notes up to 1MB), and the
-repository's pre-commit hook rejects anything over 1MB. It only adds and updates: a file that later
-disappears from disk stays in the repository. To get one back:
+`save` takes text files only: scripts, `.md`, `.tsv` and `.html` up to 1MB, other files up to 300KB.
+It lists what it left out for size, and the repository's pre-commit hook rejects anything over 1MB.
+From `work*` and `logs*` it takes only scripts, `.tsv` and `.md`, so configs left there are lost when
+`clean` removes them. It only adds and updates: a file that later disappears from disk stays in the
+repository. To get one back:
 
 ```bash
 git --git-dir=../fess-harness.git log --oneline -- <path under docs/harnesses>
