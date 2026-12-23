@@ -1,6 +1,6 @@
 ---
 name: fess-harness
-description: Saves and prunes the local verification harnesses under docs/harnesses. Use at the end of a test round, when disk space runs low, or when restoring harness code and results.
+description: Saves and prunes the local verification harnesses under docs/harnesses and prunes work/. Use at the end of a test round, when disk space runs low, or when restoring harness code and results.
 ---
 
 # Harness Retention
@@ -8,7 +8,8 @@ description: Saves and prunes the local verification harnesses under docs/harnes
 Harness code and results live in `docs/harnesses/` (gitignored). To write or run a harness, use
 `fess-verify-harness`; this skill covers what happens to it afterwards.
 
-Run the tool from the workspace root:
+Run the tool from the workspace root. It needs Python 3.9+, `git` and `lsof` on macOS or Linux, and
+uses `docker` and `gitleaks` when they are on `PATH`.
 
 ```bash
 python3 -I .claude/skills/fess-harness/scripts/harness.py <report|save|clean>
@@ -21,7 +22,7 @@ python3 -I .claude/skills/fess-harness/scripts/harness.py <report|save|clean>
 | Source | scripts, compose files, configs, briefs, reports (also the scripts left in `work*` and `logs*`) | `save`: local git `../fess-harness.git`, no remote |
 | Evidence | `.tsv` and `.md` under `results*/` | `save` |
 | Builds to keep | frozen subject builds (SNAPSHOT ZIPs, plugin jars) that a report cites or a later round compares against | a pattern in `docs/harnesses/KEEP.txt`; stays on disk, never committed |
-| Regenerable | `work`, `logs*`, `prev-*-logs`, `node_modules`, venvs, `__pycache__`, `target`, and builds in `dist*` not listed in `KEEP.txt` | `clean` deletes them once unchanged for 7 days |
+| Regenerable | `work`, `logs*`, `prev-*-logs`, `node_modules`, venvs, `__pycache__`, `target`, and builds in `dist*` not listed in `KEEP.txt` | `clean` deletes them once unchanged for 14 days |
 | Everything else | not classified | never deleted by the tool |
 
 Public release ZIPs can be downloaded again and need no `KEEP.txt` entry. Secret files (`*.env`,
@@ -49,11 +50,11 @@ git --git-dir=../fess-harness.git --work-tree=docs/harnesses checkout <commit> -
 1. `report` - disk use, what is deletable, the largest directories under `work/`.
 2. Update `KEEP.txt`: add the builds the next round compares against, drop what is no longer needed.
 3. `save -m "<round name>"`. It names staged files in which `gitleaks` found secret-like values.
-4. `clean` - a dry run. Show the user the list, and run `clean --apply` only after they agree.
+4. `clean` - a dry run. Show the user the list, and run `clean --apply` by hand only after they agree.
    `--only <harness>` limits it to one directory; `--days N` changes the protected age.
 
 `clean` skips git checkouts and anything open in a process, mounted in a container, listed in
-`KEEP.txt` or changed within `--days`. A stack that is stopped but will be resumed looks unused, so
+`KEEP.txt` or changed within `--days` (default 14). A stack that is stopped but will be resumed looks unused, so
 check running sessions and `docker ps -a` before `--apply`.
 
 ## Rules
@@ -65,6 +66,29 @@ check running sessions and `docker ps -a` before `--apply`.
 
 ## `work/`
 
-The tool never deletes under `work/`; review the large entries `report` lists by hand. For one that
-holds a git checkout, find the owning repository with `git -C repos/<repo> worktree list` and remove
-it with `git worktree remove`. Delete other entries only after the user agrees.
+`clean` also deletes from `work/`, once unchanged for 14 days: Maven repositories, unpacked Fess and
+OpenSearch distributions (with their data, logs and edited configs), `node_modules`, Maven `target`
+and Python venvs. A single JAR, WAR, RPM, DEB or `fess-*`/`opensearch-*` archive goes only when
+nothing in its top-level `work/` entry has changed for 14 days. Other scripts, notes, results,
+archives, logs and data stay, and so does everything inside a git checkout. To keep a directory, put
+a file named `.harness-keep` in it. Nothing under `work/` is saved: what is deleted there cannot be
+restored.
+
+`report` lists the largest directories. Review the rest by hand and delete only after the user
+agrees; remove a checkout that `git -C repos/<repo> worktree list` shows with `git worktree remove`.
+
+## Running it on a schedule
+
+`clean --apply` can run unattended. Set the job up on the machine itself, with its own scheduler, and
+keep it out of this repository. A weekly crontab line, for example:
+
+```
+0 12 * * 1  cd /path/to/fess-workspace && PATH="$PATH:/usr/local/bin" python3 -I .claude/skills/fess-harness/scripts/harness.py clean --apply >> /path/to/clean.log 2>&1
+```
+
+- Make sure the job's `PATH` reaches `git`, `lsof` and `docker`. Without `docker`, directories mounted
+  in containers are not noticed; the log then says so.
+- Each run saves `docs/harnesses` first. It deletes nothing while `KEEP.txt` has a problem or when
+  `lsof` or `docker` cannot answer (Docker stopped, for example).
+- Nobody checks idle stacks for it: give anything that will rest for more than two weeks a
+  `.harness-keep` file or a `KEEP.txt` line. Under `logs*`, `.txt` files are not saved.
