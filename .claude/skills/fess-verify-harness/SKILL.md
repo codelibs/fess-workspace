@@ -11,9 +11,10 @@ the procedure and the traps; the harness code is yours to write per task.
 
 ## Where harness code lives
 
-Keep harness code, fixtures and results in a gitignored directory of this workspace (`work/` or
-`docs/`, see `.gitignore`), never under `.claude/`, in a commit, or in a published Artifact — this
-workspace repository is public. Harnesses carry throwaway passwords, keytabs, SP keys, API keys and
+Keep harness code, fixtures and results under `docs/harnesses/<name>/` (gitignored), and throwaway
+scratch under `work/`; never under `.claude/`, in a commit to this repository, or in a published
+Artifact — this workspace repository is public. At the end of a round, save and prune with the
+`fess-harness` skill. Harnesses carry throwaway passwords, keytabs, SP keys, API keys and
 tenant identifiers. Write every script against `${BASH_SOURCE%/*}` and `${VAR:-default}` knobs, not
 absolute paths, so it can be revived from a different directory.
 
