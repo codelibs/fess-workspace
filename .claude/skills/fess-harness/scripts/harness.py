@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Save and prune the local verification harnesses under docs/harnesses.
+"""Save and prune the local verification harnesses under docs/harnesses, and prune work/.
 
-report  show what takes space and what can go
-save    commit scripts, configs and result files to a local git repository (no remote)
-clean   delete regenerable files (dry run unless --apply)
+report    show what takes space and what can go
+save      commit scripts, configs and result files to a local git repository (no remote)
+clean     delete regenerable files (dry run unless --apply)
+schedule  run "clean --apply" every week with launchd (--remove to stop)
 """
 import argparse
 import fnmatch
 import json
 import os
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -20,6 +22,13 @@ WS = Path(os.environ.get("FESS_WORKSPACE") or Path(__file__).resolve().parents[4
 ROOT = WS / "docs" / "harnesses"
 GITDIR = Path(os.environ.get("FESS_HARNESS_GIT") or WS.parent / "fess-harness.git")
 KEEP = ROOT / "KEEP.txt"
+WORK = WS / "work"
+KEEP_MARK = ".harness-keep"  # a file of this name keeps its directory under work/
+KEEP_DAYS = 14
+
+LABEL = "org.codelibs.fess-harness-clean"
+PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+LOG = Path.home() / "Library" / "Logs" / "fess-harness-clean.log"
 
 # Regenerable directories. Their whole content goes once nothing in them is recent or in use.
 # work-* is left out on purpose: rounds keep hand-written scripts and records there.
@@ -129,7 +138,11 @@ def saveable_files(too_large):
                 wanted = ext in TEXT or name.startswith(("Dockerfile", "Makefile"))
             if not wanted:
                 continue
-            if path.stat().st_size <= limit:
+            try:
+                size = path.stat().st_size
+            except FileNotFoundError:
+                continue
+            if size <= limit:
                 yield (rel / name).as_posix()
             else:
                 too_large.append((ext not in CODE | {".md"}, (rel / name).as_posix()))
@@ -151,6 +164,7 @@ def ensure_repo():
         hook.write_text(body)
         hook.chmod(0o700)
     git("config", "core.hooksPath", str(GITDIR / "hooks"))
+    git("config", "commit.gpgsign", "false")  # a passphrase prompt would stop the unattended run
     if git("remote", capture_output=True, text=True).stdout.strip():
         sys.exit(f"{GITDIR} has a remote configured. This repository must stay local.")
 
@@ -187,6 +201,7 @@ def save(message):
         print(f"not saved, over the size limit: {len(too_large)} files (scripts and notes first)")
         for _, name in sorted(too_large)[:15]:
             print(f"  {name}")
+    files = [f for f in files if os.path.isfile(ROOT / f)]  # harnesses may be running
     # No "add -u": a file that later disappears from disk stays in the repository.
     git("add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul", input="\0".join(files).encode())
     if git("diff", "--cached", "--quiet", check=False).returncode == 0:
@@ -205,27 +220,42 @@ def tree_stat(path):
     stack = [str(path)]
     while stack:
         current = stack.pop()
-        st = os.lstat(current)
+        try:
+            st = os.lstat(current)
+            if os.path.isdir(current) and not os.path.islink(current):
+                with os.scandir(current) as entries:
+                    for entry in entries:
+                        has_git = has_git or entry.name == ".git"
+                        stack.append(entry.path)
+        except FileNotFoundError:
+            newest = time.time()  # something is changing this tree right now
+            continue
         size += st.st_blocks * 512
         newest = max(newest, st.st_mtime, st.st_ctime)
-        if os.path.isdir(current) and not os.path.islink(current):
-            with os.scandir(current) as entries:
-                for entry in entries:
-                    has_git = has_git or entry.name == ".git"
-                    stack.append(entry.path)
     return size, newest, has_git
+
+
+def query(*cmd):
+    """Output of a command that protects files from deletion, so a failure must stop the run."""
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=120, check=False)
+    except subprocess.TimeoutExpired:
+        sys.exit(f"{cmd[0]} did not answer; nothing was deleted")
+    # lsof exits non-zero on harmless warnings, so only an empty answer counts against it.
+    if done.returncode and (cmd[0] != "lsof" or not done.stdout):
+        sys.exit(f"{cmd[0]} failed; nothing was deleted. {done.stderr.strip()[:200]}")
+    return done.stdout
 
 
 def paths_in_use():
     """Paths under the workspace that a process has open, and those a container has mounted."""
-    out = subprocess.run(["lsof", "-n", "-Fn"], capture_output=True, text=True, check=False).stdout
+    out = query("lsof", "-n", "-Fn")
     opened = {line[1:] for line in out.splitlines() if line.startswith("n" + str(WS))}
     mounted = set()
     if shutil.which("docker"):
-        ids = subprocess.run(["docker", "ps", "-aq"], capture_output=True, text=True, check=False).stdout.split()
+        ids = query("docker", "ps", "-aq").split()
         if ids:
-            mounts = subprocess.run(["docker", "inspect", "-f", "{{range .Mounts}}{{println .Source}}{{end}}", *ids],
-                                    capture_output=True, text=True, check=False).stdout
+            mounts = query("docker", "inspect", "-f", "{{range .Mounts}}{{println .Source}}{{end}}", *ids)
             mounted = {line for line in mounts.splitlines() if line.startswith(str(WS))}
     return opened, mounted
 
@@ -259,15 +289,72 @@ def candidates(only):
                     yield here / name
 
 
+def work_disposable(path):
+    """A directory under work/ whose content a build, an install or a download brings back."""
+    name = path.name
+    if name in ("node_modules", "__pycache__"):
+        return True
+    if name == "target":
+        return (path.parent / "pom.xml").is_file()
+    if matches(name, (".venv", "venv", "*-venv")):
+        return (path / "pyvenv.cfg").is_file()
+    # Distributions are told by their content: copies are often renamed.
+    if (path / "bin" / "fess").is_file() and (path / "app" / "WEB-INF").is_dir():
+        return True
+    if (path / "bin" / "opensearch").is_file() and (path / "lib").is_dir():
+        return True
+    return (path / "org" / "apache" / "maven" / "plugins").is_dir()  # a Maven repository
+
+
+def work_output(name):
+    """A single file that a build produces. Other archives may hold results."""
+    name = name.lower()
+    return name.endswith((".jar", ".war", ".rpm", ".deb")) or (
+        name.startswith(("fess-", "opensearch-")) and name.endswith((".zip", ".tar", ".tar.gz", ".tgz")))
+
+
+def work_candidates():
+    """Unlike docs/harnesses, logs, data and nested work directories stay."""
+    for dirpath, dirs, files in os.walk(WORK):
+        here = Path(dirpath)
+        if ".git" in dirs or ".git" in files or KEEP_MARK in files:
+            dirs.clear()
+            continue
+        for name in list(dirs):
+            path = here / name
+            if not path.is_symlink() and work_disposable(path):
+                dirs.remove(name)
+                yield path
+        for name in files:
+            if work_output(name) and not (here / name).is_symlink():
+                yield here / name
+
+
+def label(path):
+    parts = path.relative_to(WS).parts
+    return f"work/{parts[1]}" if parts[0] == "work" else parts[2]
+
+
 def classify(limit, only, kept):
     protected = set()
     for path, target in kept:
         for p in (path, target):
             protected.update((p, *p.parents))
     opened, mounted = paths_in_use()
-    for path in candidates(only):
+    found = list(candidates(only))
+    if not only and WORK.is_dir() and not WORK.is_symlink():
+        found += work_candidates()
+    entries = {}
+    for path in found:
         size, newest, has_git = tree_stat(path)
-        if path in protected:
+        # A single file under work/ goes only when its whole top-level entry has been left alone.
+        if WORK in path.parents and not path.is_dir():
+            top = WORK / path.relative_to(WORK).parts[0]
+            if top not in entries:
+                entries[top] = tree_stat(top)[1]
+            newest = max(newest, entries[top])
+        marked = path.is_dir() and any(path.rglob(KEEP_MARK))
+        if path in protected or marked:
             state = "kept"
         elif has_git:
             state = "git checkout"
@@ -285,7 +372,7 @@ def summarize(rows):
     for state, size, path in rows:
         totals[state] = totals.get(state, 0) + size
         if state == "delete":
-            name = path.relative_to(ROOT).parts[0]
+            name = label(path)
             per_harness[name] = per_harness.get(name, 0) + size
     print("regenerable files by state: " + ", ".join(f"{k} {human(v)}" for k, v in sorted(totals.items())))
     for name, size in sorted(per_harness.items(), key=lambda kv: -kv[1])[:15]:
@@ -313,22 +400,57 @@ def clean(days, only, apply):
     doomed = sorted((r for r in rows if r[0] == "delete"), key=lambda r: -r[1])
     print(f"{len(doomed)} paths to delete; largest:")
     for _, size, path in doomed[:25]:
-        print(f"  {human(size):>7}  {path.relative_to(ROOT)}")
+        print(f"  {human(size):>7}  {path.relative_to(WS)}")
     if not apply:
         print("dry run: nothing was deleted (add --apply to delete)")
-        return
+        return None
     opened, mounted = paths_in_use()
     count = total = 0
     for _, size, path in doomed:
         if busy(path, opened, mounted) or tree_stat(path)[1] > limit:
-            print(f"skipped, changed or came into use: {path.relative_to(ROOT)}")
+            print(f"skipped, changed or came into use: {path.relative_to(WS)}")
             continue
-        if path.is_dir():
-            shutil.rmtree(path)
-        else:
-            path.unlink()
+        try:
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+        except OSError as e:
+            print(f"could not delete {path.relative_to(WS)}: {e.strerror}")
+            continue
         count, total = count + 1, total + size
     print(f"deleted {count} paths, {human(total)}")
+    return human(total)
+
+
+def notify(text):
+    subprocess.run(["osascript", "-e", f'display notification "{text}" with title "fess-harness"'],
+                   capture_output=True, check=False)
+
+
+def schedule(remove):
+    domain = f"gui/{os.getuid()}"
+    subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True, check=False)
+    if remove:
+        PLIST.unlink(missing_ok=True)
+        print("removed the weekly cleanup")
+        return
+    # launchd starts with a bare environment: without docker on PATH, mounted directories go unnoticed.
+    found = [shutil.which(tool) for tool in ("git", "docker", "gitleaks")]
+    dirs = [str(Path(f).parent) for f in found if f] + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+    job = {
+        "Label": LABEL,
+        # The system Python stays when a version manager removes the one in use now.
+        "ProgramArguments": ["/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable, "-I", str(Path(__file__).resolve()), "clean", "--apply", "--notify"],
+        "EnvironmentVariables": {"PATH": os.pathsep.join(dict.fromkeys(dirs)), "LANG": "en_US.UTF-8"},
+        "StartCalendarInterval": {"Weekday": 1, "Hour": 12, "Minute": 0},
+        "StandardOutPath": str(LOG),
+        "StandardErrorPath": str(LOG),
+    }
+    PLIST.parent.mkdir(parents=True, exist_ok=True)
+    PLIST.write_bytes(plistlib.dumps(job))
+    subprocess.run(["launchctl", "bootstrap", domain, str(PLIST)], check=True)
+    print(f"Mondays at 12:00 (or at the next wake); log: {LOG}")
 
 
 def report(days):
@@ -345,7 +467,7 @@ def report(days):
     work = WS / "work"
     if work.is_dir():
         entries = sorted(((*tree_stat(p), p) for p in work.iterdir() if p.is_dir()), key=lambda e: -e[0])
-        print(f"work/: {human(sum(e[0] for e in entries))} (never deleted by this tool; review by hand)")
+        print(f"work/: {human(sum(e[0] for e in entries))} (only the regenerable files counted above are deleted)")
         for size, newest, has_git, path in entries[:15]:
             age = int((time.time() - newest) // 86400)
             note = "  git checkout inside" if has_git else ""
@@ -355,12 +477,14 @@ def report(days):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("report").add_argument("--days", type=int, default=7)
+    sub.add_parser("report").add_argument("--days", type=int, default=KEEP_DAYS)
     sub.add_parser("save").add_argument("-m", "--message", default=time.strftime("save %Y-%m-%d %H:%M"))
     cleaner = sub.add_parser("clean")
-    cleaner.add_argument("--days", type=int, default=7, help="protect anything changed within this many days")
+    cleaner.add_argument("--days", type=int, default=KEEP_DAYS, help="protect anything changed within this many days")
     cleaner.add_argument("--only", help="limit to one directory under docs/harnesses")
     cleaner.add_argument("--apply", action="store_true", help="actually delete")
+    cleaner.add_argument("--notify", action="store_true", help="show the outcome as a macOS notification")
+    sub.add_parser("schedule").add_argument("--remove", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     if not ROOT.is_dir():
@@ -369,8 +493,18 @@ def main():
         report(args.days)
     elif args.command == "save":
         save(args.message)
+    elif args.command == "schedule":
+        schedule(args.remove)
     else:
-        clean(args.days, args.only, args.apply)
+        print(time.strftime("== clean %Y-%m-%d %H:%M"), flush=True)
+        try:
+            freed = clean(args.days, args.only, args.apply)
+        except BaseException:
+            if args.notify:
+                notify("cleanup failed, see the log")
+            raise
+        if args.notify:
+            notify(f"cleanup deleted {freed}")
 
 
 if __name__ == "__main__":
