@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """Save and prune the local verification harnesses under docs/harnesses, and prune work/.
 
-report    show what takes space and what can go
-save      commit scripts, configs and result files to a local git repository (no remote)
-clean     delete regenerable files (dry run unless --apply)
-schedule  run "clean --apply" every week with launchd (--remove to stop)
+report  show what takes space and what can go
+save    commit scripts, configs and result files to a local git repository (no remote)
+clean   delete regenerable files (dry run unless --apply)
 """
 import argparse
 import fnmatch
 import json
 import os
-import plistlib
 import shutil
 import subprocess
 import sys
@@ -25,10 +23,6 @@ KEEP = ROOT / "KEEP.txt"
 WORK = WS / "work"
 KEEP_MARK = ".harness-keep"  # a file of this name keeps its directory under work/
 KEEP_DAYS = 14
-
-LABEL = "org.codelibs.fess-harness-clean"
-PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
-LOG = Path.home() / "Library" / "Logs" / "fess-harness-clean.log"
 
 # Regenerable directories. Their whole content goes once nothing in them is recent or in use.
 # work-* is left out on purpose: rounds keep hand-written scripts and records there.
@@ -239,6 +233,8 @@ def query(*cmd):
     """Output of a command that protects files from deletion, so a failure must stop the run."""
     try:
         done = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=120, check=False)
+    except FileNotFoundError:
+        sys.exit(f"{cmd[0]} is required; nothing was deleted")
     except subprocess.TimeoutExpired:
         sys.exit(f"{cmd[0]} did not answer; nothing was deleted")
     # lsof exits non-zero on harmless warnings, so only an empty answer counts against it.
@@ -257,6 +253,8 @@ def paths_in_use():
         if ids:
             mounts = query("docker", "inspect", "-f", "{{range .Mounts}}{{println .Source}}{{end}}", *ids)
             mounted = {line for line in mounts.splitlines() if line.startswith(str(WS))}
+    else:
+        print("WARN: docker is not on PATH; directories mounted in containers are not checked")
     return opened, mounted
 
 
@@ -403,7 +401,7 @@ def clean(days, only, apply):
         print(f"  {human(size):>7}  {path.relative_to(WS)}")
     if not apply:
         print("dry run: nothing was deleted (add --apply to delete)")
-        return None
+        return
     opened, mounted = paths_in_use()
     count = total = 0
     for _, size, path in doomed:
@@ -420,37 +418,6 @@ def clean(days, only, apply):
             continue
         count, total = count + 1, total + size
     print(f"deleted {count} paths, {human(total)}")
-    return human(total)
-
-
-def notify(text):
-    subprocess.run(["osascript", "-e", f'display notification "{text}" with title "fess-harness"'],
-                   capture_output=True, check=False)
-
-
-def schedule(remove):
-    domain = f"gui/{os.getuid()}"
-    subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True, check=False)
-    if remove:
-        PLIST.unlink(missing_ok=True)
-        print("removed the weekly cleanup")
-        return
-    # launchd starts with a bare environment: without docker on PATH, mounted directories go unnoticed.
-    found = [shutil.which(tool) for tool in ("git", "docker", "gitleaks")]
-    dirs = [str(Path(f).parent) for f in found if f] + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
-    job = {
-        "Label": LABEL,
-        # The system Python stays when a version manager removes the one in use now.
-        "ProgramArguments": ["/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable, "-I", str(Path(__file__).resolve()), "clean", "--apply", "--notify"],
-        "EnvironmentVariables": {"PATH": os.pathsep.join(dict.fromkeys(dirs)), "LANG": "en_US.UTF-8"},
-        "StartCalendarInterval": {"Weekday": 1, "Hour": 12, "Minute": 0},
-        "StandardOutPath": str(LOG),
-        "StandardErrorPath": str(LOG),
-    }
-    PLIST.parent.mkdir(parents=True, exist_ok=True)
-    PLIST.write_bytes(plistlib.dumps(job))
-    subprocess.run(["launchctl", "bootstrap", domain, str(PLIST)], check=True)
-    print(f"Mondays at 12:00 (or at the next wake); log: {LOG}")
 
 
 def report(days):
@@ -483,8 +450,6 @@ def main():
     cleaner.add_argument("--days", type=int, default=KEEP_DAYS, help="protect anything changed within this many days")
     cleaner.add_argument("--only", help="limit to one directory under docs/harnesses")
     cleaner.add_argument("--apply", action="store_true", help="actually delete")
-    cleaner.add_argument("--notify", action="store_true", help="show the outcome as a macOS notification")
-    sub.add_parser("schedule").add_argument("--remove", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     if not ROOT.is_dir():
@@ -493,18 +458,9 @@ def main():
         report(args.days)
     elif args.command == "save":
         save(args.message)
-    elif args.command == "schedule":
-        schedule(args.remove)
     else:
         print(time.strftime("== clean %Y-%m-%d %H:%M"), flush=True)
-        try:
-            freed = clean(args.days, args.only, args.apply)
-        except BaseException:
-            if args.notify:
-                notify("cleanup failed, see the log")
-            raise
-        if args.notify:
-            notify(f"cleanup deleted {freed}")
+        clean(args.days, args.only, args.apply)
 
 
 if __name__ == "__main__":

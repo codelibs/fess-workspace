@@ -1,6 +1,6 @@
 ---
 name: fess-harness
-description: Saves and prunes the local verification harnesses under docs/harnesses and prunes work/, by hand or weekly. Use at the end of a test round, when disk space runs low, or when restoring harness code and results.
+description: Saves and prunes the local verification harnesses under docs/harnesses and prunes work/. Use at the end of a test round, when disk space runs low, or when restoring harness code and results.
 ---
 
 # Harness Retention
@@ -8,10 +8,11 @@ description: Saves and prunes the local verification harnesses under docs/harnes
 Harness code and results live in `docs/harnesses/` (gitignored). To write or run a harness, use
 `fess-verify-harness`; this skill covers what happens to it afterwards.
 
-Run the tool from the workspace root:
+Run the tool from the workspace root. It needs Python 3.9+, `git` and `lsof` on macOS or Linux, and
+uses `docker` and `gitleaks` when they are on `PATH`.
 
 ```bash
-python3 -I .claude/skills/fess-harness/scripts/harness.py <report|save|clean|schedule>
+python3 -I .claude/skills/fess-harness/scripts/harness.py <report|save|clean>
 ```
 
 ## What is kept
@@ -76,16 +77,18 @@ restored.
 `report` lists the largest directories. Review the rest by hand and delete only after the user
 agrees; remove a checkout that `git -C repos/<repo> worktree list` shows with `git worktree remove`.
 
-## Weekly cleanup
+## Running it on a schedule
 
-```bash
-python3 -I .claude/skills/fess-harness/scripts/harness.py schedule            # turn on
-python3 -I .claude/skills/fess-harness/scripts/harness.py schedule --remove   # turn off
+`clean --apply` can run unattended. Set the job up on the machine itself, with its own scheduler, and
+keep it out of this repository. A weekly crontab line, for example:
+
+```
+0 12 * * 1  cd /path/to/fess-workspace && PATH="$PATH:/usr/local/bin" python3 -I .claude/skills/fess-harness/scripts/harness.py clean --apply >> /path/to/clean.log 2>&1
 ```
 
-It runs `clean --apply` on Mondays at 12:00, or at the next wake, without asking. Each run saves
-`docs/harnesses` first, writes to `~/Library/Logs/fess-harness-clean.log` and shows a notification.
-It deletes nothing while `KEEP.txt` has a problem or when `lsof` or `docker` cannot answer (Docker
-stopped, for example). Nobody checks idle stacks for it: give anything that will rest for more than
-two weeks a `.harness-keep` file or a `KEEP.txt` line. Under `logs*`, `.txt` files are not saved.
-The job runs the script from the current checkout, so turn it on again after moving the workspace.
+- Make sure the job's `PATH` reaches `git`, `lsof` and `docker`. Without `docker`, directories mounted
+  in containers are not noticed; the log then says so.
+- Each run saves `docs/harnesses` first. It deletes nothing while `KEEP.txt` has a problem or when
+  `lsof` or `docker` cannot answer (Docker stopped, for example).
+- Nobody checks idle stacks for it: give anything that will rest for more than two weeks a
+  `.harness-keep` file or a `KEEP.txt` line. Under `logs*`, `.txt` files are not saved.
