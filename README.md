@@ -101,10 +101,13 @@ fess-workspace/
 | **fess-ds-db** | main | Relational databases via JDBC |
 | **fess-ds-dropbox** | main | Dropbox |
 | **fess-ds-git** | main | Git repositories |
+| **fess-ds-github** | main | GitHub files, issues and pull requests (experimental) |
+| **fess-ds-gitlab** | main | Self-managed GitLab issues, merge requests, files and wikis (experimental) |
 | **fess-ds-gsuite** | main | Google Workspace |
 | **fess-ds-json** | main | JSON files |
 | **fess-ds-microsoft365** | main | Microsoft 365 (OneDrive, Teams, SharePoint, …) |
 | **fess-ds-notion** | main | Notion |
+| **fess-ds-redmine** | main | Redmine issues and wikis (experimental) |
 | **fess-ds-salesforce** | main | Salesforce |
 | **fess-ds-sharepoint** | main | On-premise SharePoint |
 | **fess-ds-slack** | main | Slack |
