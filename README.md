@@ -30,6 +30,7 @@ cd fess-workspace
 ./scripts/clone.sh all       # Clone (or update) every repository in the "all" set
 ./scripts/build.sh all       # Build in dependency order, skipping tests
 ./scripts/status.sh          # Show git status for every checkout
+./scripts/stats.sh           # Save stars and traffic of a repository to work/stats/
 ```
 
 Cloning defaults to HTTPS. Export `FESS_WORKSPACE_GIT_SSH=true` to use SSH remotes instead
@@ -49,6 +50,7 @@ fess-workspace/
 │   ├── build.sh             # Build a set in dependency order
 │   ├── sync.sh              # Fetch and pull updates
 │   ├── status.sh            # Show git status of every checkout
+│   ├── stats.sh             # Save stars and traffic of a repository
 │   ├── clean.sh             # Clean build artifacts
 │   ├── release-branch.sh    # Create release branches and version-bump PRs
 │   ├── test-integration.sh  # Integration test entry point
