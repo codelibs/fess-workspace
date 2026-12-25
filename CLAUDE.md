@@ -27,6 +27,7 @@
 ./scripts/sync.sh all --force       # Pull over local changes (stash and apply)
 ./scripts/status.sh                 # Show all repository status
 ./scripts/status.sh --short         # Compact output
+./scripts/stats.sh                  # Save stars and traffic of codelibs/fess to work/stats/
 ./scripts/clean.sh                 # Clean all repos (mvn clean, npm clean, etc.)
 ./scripts/clean.sh --target        # Quick clean: remove build output dirs directly
 ./scripts/test-integration.sh      # Run integration tests (requires Docker)
