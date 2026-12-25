@@ -71,6 +71,12 @@ repositories:
   - name: fess-ds-git
     build_order: 10
 
+  - name: fess-ds-github
+    build_order: 10
+
+  - name: fess-ds-gitlab
+    build_order: 10
+
   - name: fess-ds-gsuite
     build_order: 10
 
@@ -81,6 +87,9 @@ repositories:
     build_order: 10
 
   - name: fess-ds-notion
+    build_order: 10
+
+  - name: fess-ds-redmine
     build_order: 10
 
   - name: fess-ds-salesforce
