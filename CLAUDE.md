@@ -102,6 +102,33 @@ Non-repo directories:
 - `docs/` - Workspace-level notes and reports
 - `work/` - Scratch/working directory
 
+## Pull Request Labels and Milestones
+
+Applies to every repository in `sets/all.yaml`. Set both when creating a PR
+(`gh pr create --label <type> --milestone <version>`).
+
+Give each PR exactly one type label, from the first rule that matches:
+
+| # | Condition | Label |
+|---|---|---|
+| 1 | Nothing changes for users of a released version: docs, tests, build, refactoring, routine dependency bumps | `task` |
+| 2 | Rework of code that is not in the previous release | `task` |
+| 3 | The previous release does not work as promised and legitimate use can hit it (including information leaks and permission bypass) | `bug` |
+| 4 | New feature, API, setting or screen | `enhancement` |
+| 5 | Anything else: hardening, new limits, logging, performance, usability | `improvement` |
+
+- A `fix:` title is not evidence; check the previous release's tag. A mixed PR that fixes a released
+  defect is `bug`. Data loss is `bug` even if rare.
+- `fess-docs`: the text is the product (wrong statement corrected = `bug`, text extended =
+  `improvement`, new page = `enhancement`, CI = `task`). `fess-test-ui`: always `task`.
+- Add `breaking` on top of the type label only for high-impact changes: a setting removed, renamed or
+  given a new default; a feature removed; an incompatible public library API. API input/output/status
+  changes and rejecting previously accepted use count only when the impact is clearly large (normally
+  not). A required plugin update or re-index does not count.
+- Milestone: the version under development, taken from `pom.xml` without `-SNAPSHOT` (repositories
+  without one: their open milestone). Create it, title only, if it is missing.
+- A new repository needs these labels: `gh label clone codelibs/fess -R codelibs/<repo>`.
+
 ## Coding Standards
 
 ### Java
