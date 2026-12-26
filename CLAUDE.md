@@ -105,7 +105,8 @@ Non-repo directories:
 ## Pull Request Labels and Milestones
 
 Applies to every repository in `sets/all.yaml`. Set both when creating a PR
-(`gh pr create --label <type> --milestone <version>`).
+(`gh pr create --label <type> --milestone <version>`), however it is opened, including through
+PR-creating skills and scripts. To check and fix existing PRs, use the `fess-pr-labels` skill.
 
 Give each PR exactly one type label, from the first rule that matches:
 
