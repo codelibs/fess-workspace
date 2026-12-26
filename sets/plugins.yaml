@@ -57,6 +57,12 @@ repositories:
   - name: fess-ds-redmine
     build_order: 10
 
+  - name: fess-ds-kintone
+    build_order: 10
+
+  - name: fess-ds-servicenow
+    build_order: 10
+
   # Theme plugins
   - name: fess-theme-simple
     build_order: 20
