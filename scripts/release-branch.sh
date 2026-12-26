@@ -295,7 +295,8 @@ process_repo() {
         --title "Update version to ${NEW_VERSION}" \
         --body "Update version for next development cycle" \
         --base "${default_branch}" \
-        --head "${update_branch}" 2>&1) || {
+        --head "${update_branch}" \
+        --label task 2>&1) || {
         # PR might already exist
         if echo "${pr_url}" | grep -q "already exists"; then
             log_warn "PR already exists for ${update_branch}"

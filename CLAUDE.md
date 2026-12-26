@@ -126,8 +126,11 @@ Give each PR exactly one type label, from the first rule that matches:
   given a new default; a feature removed; an incompatible public library API. API input/output/status
   changes and rejecting previously accepted use count only when the impact is clearly large (normally
   not). A required plugin update or re-index does not count.
-- Milestone: the version under development, taken from `pom.xml` without `-SNAPSHOT` (repositories
-  without one: their open milestone). Create it, title only, if it is missing.
+- Milestone: the version under development **on the PR's base branch**, taken from that branch's
+  `pom.xml` without `-SNAPSHOT` (repositories without one: their open milestone, for PRs to `main`
+  only). Create it, title only, if it is missing. When the version is not clear, for example a
+  `15.10.x` PR in a repository without `pom.xml`, leave it unset and say so. PRs that prepared an
+  already released version keep their milestone as it is, set or not.
 - A new repository needs these labels: `gh label clone codelibs/fess -R codelibs/<repo>`.
 
 ## Coding Standards
