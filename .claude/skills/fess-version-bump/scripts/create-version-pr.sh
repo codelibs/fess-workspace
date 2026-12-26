@@ -131,7 +131,7 @@ for repo in "${REPOS[@]}"; do
   git commit -m "${COMMIT_MSG}"
   git push -u origin "${UPDATE_BRANCH}"
 
-  pr_url="$(gh pr create --title "${PR_TITLE}" --body "${PR_BODY}" --base "${base}" --head "${UPDATE_BRANCH}" 2>&1)" || {
+  pr_url="$(gh pr create --title "${PR_TITLE}" --body "${PR_BODY}" --base "${base}" --head "${UPDATE_BRANCH}" --label task 2>&1)" || {
     if echo "${pr_url}" | grep -q "already exists"; then
       pr_url="$(gh pr view --head "${UPDATE_BRANCH}" --json url --jq .url 2>/dev/null || echo 'existing PR')"
       warn "${repo}: PR already existed (${pr_url})"

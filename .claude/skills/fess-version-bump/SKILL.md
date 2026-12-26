@@ -76,7 +76,7 @@ The script leaves all changes as uncommitted working-tree edits so they can be v
 
 **Between every wave, report the opened PR URLs to the user and stop. Do not start the next wave until the user confirms merges + Maven snapshot deployment.**
 
-`.claude/skills/fess-version-bump/scripts/create-version-pr.sh` does one wave at a time. It accepts a whitespace-separated list of repo names, creates the `update-version-${NEW_VERSION%-SNAPSHOT}` branch, stages every modified `pom.xml` (including submodules), commits, pushes, and opens a PR via `gh pr create`.
+`.claude/skills/fess-version-bump/scripts/create-version-pr.sh` does one wave at a time. It accepts a whitespace-separated list of repo names, creates the `update-version-${NEW_VERSION%-SNAPSHOT}` branch, stages every modified `pom.xml` (including submodules), commits, pushes, and opens a PR via `gh pr create`. The script labels each PR `task` but sets no milestone: create the new version's milestone where it is missing and set it on the opened PRs.
 
 ### Wave 1 — fess-parent
 
