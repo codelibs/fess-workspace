@@ -195,6 +195,9 @@ repositories:
   - name: docker-faqsearch
     build_order: 30
 
+  - name: docker-assistantsearch
+    build_order: 30
+
   - name: docker-semanticsearch
     build_order: 30
 
