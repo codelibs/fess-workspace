@@ -41,7 +41,7 @@ Cloning defaults to HTTPS. Export `FESS_WORKSPACE_GIT_SSH=true` to use SSH remot
 ```
 fess-workspace/
 ├── sets/                     # Repository set definitions
-│   ├── all.yaml             # Complete ecosystem (65 repositories)
+│   ├── all.yaml             # Complete ecosystem (71 repositories)
 │   ├── core.yaml            # Core components only
 │   ├── plugins.yaml         # core.yaml + data store / theme plugins
 │   └── custom.yaml.example  # Template for custom sets
@@ -180,6 +180,7 @@ client through `crawlerClientCreator`; that client class itself stays in `fess-c
 | **fess-kopf** | main | 20 | OpenSearch admin UI (Vue 3 / Vite) |
 | **docker-fess** | main | 30 | Official Docker images and Compose files |
 | **docker-filesearch** | main | 30 | Docker Compose environment for Fess with the filesearch static theme and a generated sample file tree |
+| **docker-assistantsearch** | main | 30 | Docker Compose environment for Fess as an MCP server: ask Claude about documents, with the permissions of each user |
 | **docker-faqsearch** | main | 30 | Docker Compose environment for FAQ search on Fess |
 | **docker-semanticsearch** | main | 30 | Docker environment for running a Semantic Search Server on Fess |
 | **docker-codesearch** | main | 30 | Docker environment for Code Search on Fess |
