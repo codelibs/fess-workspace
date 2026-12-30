@@ -171,7 +171,7 @@ client through `crawlerClientCreator`; that client class itself stays in `fess-c
 | Repository | Branch | Description |
 |------------|--------|-------------|
 | **fess-theme-simple** | main | Simple UI theme (Maven plugin) |
-| **fess-themes** | main | Static theme collection (`skip_build`) |
+| **fess-themes** | main | Theme collection (`skip_build`) |
 
 #### Tools and Infrastructure
 
@@ -179,7 +179,7 @@ client through `crawlerClientCreator`; that client class itself stays in `fess-c
 |------------|--------|-------|-------------|
 | **fess-kopf** | main | 20 | OpenSearch admin UI (Vue 3 / Vite) |
 | **docker-fess** | main | 30 | Official Docker images and Compose files |
-| **docker-filesearch** | main | 30 | Docker Compose environment for Fess with the filesearch static theme and a generated sample file tree |
+| **docker-filesearch** | main | 30 | Docker Compose environment for Fess with the filesearch theme and a generated sample file tree |
 | **docker-assistantsearch** | main | 30 | Docker Compose environment for Fess as an MCP server: ask Claude about documents, with the permissions of each user |
 | **docker-faqsearch** | main | 30 | Docker Compose environment for FAQ search on Fess |
 | **docker-semanticsearch** | main | 30 | Docker environment for running a Semantic Search Server on Fess |
